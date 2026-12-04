@@ -42,12 +42,18 @@ export default async function Page({ params }: PageProps) {
     return (
         <main className="md:p-6 sm:p-3 py-3 space-y-3">
             <Info blurImage={blurImage} movie={movie.movie} />
-            <Action slug={params.slug} episodes={movie.episodes[0].server_data[0]} isTrailer={movie.movie.episode_current === "Trailer"} />
+            {movie.episodes?.[0]?.server_data?.[0] && (
+                <Action
+                    slug={params.slug}
+                    episodes={movie.episodes[0].server_data[0]}
+                    isTrailer={movie.movie.episode_current === "Trailer"}
+                />
+            )}
             <div className="flex sm:flex-row flex-col gap-3 text-[#ccc] ">
                 <EpisodesList
                     trailerUrl={movie.movie.episode_current === "Trailer" ? movie.movie.trailer_url : null}
                     slug={params.slug}
-                    episodes={movie.episodes[0].server_data}
+                    episodes={movie.episodes?.[0]?.server_data ?? []}
                 />
                 <Description content={movie.movie.content} />
             </div>

@@ -458,6 +458,30 @@ class MoviesRepository {
             return error.response
         }
     }
+    static syncMovies = async (payload: { page?: number; slugs?: string[]; concurrency?: number }) => {
+        const response = await axios({
+            method: "post",
+            url: `${baseURL}/movies/Sync`,
+            data: payload,
+            timeout: 180000,
+        });
+        return response.data as {
+            page?: number;
+            totalPages?: number;
+            processed: number;
+            success: number;
+            failed: string[];
+        };
+    };
+
+    static clearMovies = async () => {
+        const response = await axios({
+            method: "post",
+            url: `${baseURL}/movies/Clear`,
+        });
+        return response.data as { deleted: number };
+    };
+
     static getUserMovieReview = async (movieSlug: string, userId: string) => { 
         const url = baseURL + "/movies/getUserMovieReview";
         const payload = {

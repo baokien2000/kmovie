@@ -1,4 +1,5 @@
 import { imagePath } from "@/enum";
+import { movieImageSrc } from "@/utils/image";
 import { IMovie } from "@/interface/movies";
 import Image from "next/image";
 import { Link } from "@/lib/router-events";
@@ -19,7 +20,7 @@ const SearchItem = ({ value, onClick }: SearchItemProps) => {
                     sizes="(max-width: 640px) 100px, 200px"
                     blurDataURL={value.blurImage}
                     placeholder={value.blurImage ? "blur" : "empty"}
-                    src={imagePath + value.thumb_url}
+                    src={movieImageSrc(imagePath, value.thumb_url)}
                     alt={value.slug}
                     loading="eager"
                     fill

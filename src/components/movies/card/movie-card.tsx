@@ -2,6 +2,7 @@ import { IMovie } from "@/interface/movies";
 import { cn } from "@/lib/cn";
 import { Link } from "@/lib/router-events";
 import { renderEpisode } from "@/utils/format-string";
+import { movieImageSrc } from "@/utils/image";
 import Image from "next/image";
 
 interface MovieCardProp {
@@ -23,7 +24,7 @@ const MovieCard = (props: MovieCardProp) => {
         >
             <div className="relative h-[calc(100%-24px)] w-full">
                 <Image
-                    src={ImagePath + movie.thumb_url}
+                    src={movieImageSrc(ImagePath, movie.thumb_url)}
                     fill
                     priority={priority}
                     loading={priority ? undefined : loading}

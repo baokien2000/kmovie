@@ -12,6 +12,11 @@ const nextConfig = {
                 pathname: '**',
             },
             {
+                protocol: 'https',
+                hostname: 'vsmov.com',
+                pathname: '**',
+            },
+            {
                 protocol: 'http',
                 hostname: 'res.cloudinary.com',
                 pathname: '**',

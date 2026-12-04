@@ -94,3 +94,11 @@ export async function getUserMovieReview(movieSlug: string, userId: string) {
 export async function addMovieReport(userId:string,slug:string,episode:string,reason:string) {
     return await MoviesRepository.addMovieReport(userId,slug,episode,reason);
 }
+
+export async function syncMovies(payload: { page?: number; slugs?: string[]; concurrency?: number }) {
+    return await MoviesRepository.syncMovies(payload);
+}
+
+export async function clearMovies() {
+    return await MoviesRepository.clearMovies();
+}

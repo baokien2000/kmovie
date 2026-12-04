@@ -8,6 +8,7 @@ import { Metadata } from "next";
 import MoviePlayer from "@/components/movies/player/movie-player";
 import MovieNoti from "@/containers/(movie)/movie-watch/movie-noti";
 import MovieViewUpdated from "@/containers/(movie)/movie-watch/movie-view-updated";
+import { episodeMatches } from "@/utils/episode";
 
 interface PageProps {
     params: {
@@ -34,7 +35,7 @@ export async function generateMetadata({
     if (!movie) return { title: "404" };
     const isTrailer = episodeParam === "trailer";
     if (isTrailer) return { title: `Trailer - ${movie.movie.name}` };
-    const episode = movie.episodes[0].server_data.find((e) => e.slug === episodeParam || e.name === episodeParam);
+    const episode = movie.episodes[0].server_data.find((e) => episodeMatches(e, episodeParam));
     return {
         title: episode ? `Tập ${episode.slug} - ${movie.movie.name}` : "404",
     };
@@ -50,15 +51,15 @@ export default async function Page({ params, searchParams }: PageProps) {
     if (isTrailer) {
         episode = {
             slug: "trailer",
-            link_embed: movie.movie.trailer_url.replace("watch?v=", "embed/"), // For Youtube video
+            link_embed: (movie.movie.trailer_url || "").replace("watch?v=", "embed/"),
             name: "Trailer",
         };
     } else {
         if (searchParams.server) {
             const server = (episode = movie.episodes.find((i) => i.server_name.replace("#", "") === searchParams.server.replace("#", "")));
-            episode = server?.server_data.find((e) => e.slug === episodeParam || e.name === episodeParam || e.slug.toLocaleLowerCase() === "full");
+            episode = server?.server_data.find((e) => episodeMatches(e, episodeParam) || e.slug.toLocaleLowerCase() === "full");
         } else {
-            episode = movie.episodes[0].server_data.find((e) => e.slug === episodeParam || e.name === episodeParam);
+            episode = movie.episodes[0].server_data.find((e) => episodeMatches(e, episodeParam));
         }
     }
 

@@ -6,6 +6,7 @@ import { getEpisodeHistory } from "@/services/movies";
 import { useAuthStore } from "@/store/auth/auth.store";
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
+import { episodeMatches, episodePath } from "@/utils/episode";
 interface EpisodesProps {
     slug: string;
     episodes: IServerData[];
@@ -26,13 +27,13 @@ const EpisodesList = ({ slug, episodes, currentEpisode }: EpisodesProps) => {
                 {episodes.map((ep, index) => {
                     return (
                         <Link
-                            href={`/phim/${slug}/tap-${ep.slug === "kep" ? ep.slug : index + 1}`}
+                            href={`/phim/${slug}/${episodePath(ep.slug)}`}
                             key={ep.slug + index}
                             className={cn(
                                 "hover:bg-mainColor/90 hover:border-[#4A4A4A] hover:text-black  py-1 text-center w-[48px] bg-[#333232] border border-[#4e4e4e]",
                                 {
                                     "bg-black/80": history?.episodes?.includes(ep.slug),
-                                    "bg-mainColor text-black": currentEpisode === ep.slug,
+                                    "bg-mainColor text-black": episodeMatches(ep, currentEpisode),
                                 }
                             )}
                         >
