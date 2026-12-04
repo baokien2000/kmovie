@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Imovie, MovieItem } from "../repositories/interface/movie";
-import { getMovie } from "../repositories/api/movie";
+import { getMovie, movieImageSrc } from "../repositories/api/movie";
 import { useNavigate } from "react-router";
 import dayjs from "dayjs";
 interface Prop {
@@ -39,7 +39,7 @@ const MovieCard = (props: Prop) => {
                 className
             }
         >
-            <img className=" object-fill h-[calc(100%-25px)] w-full " src={ImagePath + movie.thumb_url} alt={"thumbnail" + movie._id} />
+            <img className=" object-fill h-[calc(100%-25px)] w-full " src={movieImageSrc(ImagePath, movie.thumb_url)} alt={"thumbnail" + movie._id} />
             <p className="truncate px-[3p] py-[5px] text-sm text-center text-[#cc8d4c] font-bold">{movie.name}</p>
             <div className="absolute top-[15px]  left-[15px] px-[12px]  border-[3px] border-double bg-[#383838] border-[#5a5a5a]">
                 <span className="text-[#cac9c9] font-bold text-sm">{renderEpisode(movie?.episode_current, movie?.episode_total)}</span>

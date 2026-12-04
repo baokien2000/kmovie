@@ -1,88 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AddMovie, UpdateBlurImageAPI, UpdateMoviesAPI, getKMovie, getMovie, getMoviePerPage } from "../repositories/api/movie";
-import { ImovieList } from "../repositories/interface/movie";
-import { useParams } from "react-router";
-import { useNavigate, useSearchParams } from "react-router-dom";
-
-// ============================================================
-// CONSTANTS
-// ============================================================
-const TOTAL_PAGES = 1094;
+import React, { useEffect, useRef, useState } from "react";
+import { ClearMoviesAPI, SyncMoviesAPI } from "../repositories/api/movie";
+import { useSearchParams } from "react-router-dom";
 
 // ============================================================
 // TYPES
 // ============================================================
 type SyncStatus = "idle" | "running" | "retrying" | "done" | "stopped";
-
-// ============================================================
-// HELPERS: Bọc các API dạng callback thành Promise
-// ============================================================
-
-const fetchMoviePage = (page: number): Promise<any[]> =>
-  new Promise((resolve, reject) => {
-    getMoviePerPage(page.toString(), (data) => {
-      if (data) resolve(data);
-      else reject(new Error(`Không lấy được trang ${page}`));
-    });
-  });
-
-const fetchMovieDetail = (slug: string): Promise<any> =>
-  new Promise((resolve, reject) => {
-    getMovie(slug, resolve, undefined, () => reject(new Error(`Không lấy được detail: ${slug}`)));
-  });
-
-const updateMovie = (payload: any): Promise<boolean> =>
-  new Promise((resolve, reject) => {
-    UpdateMoviesAPI(
-      payload,
-      (isUpdated) => resolve(!!isUpdated),
-      undefined,
-      () => reject(new Error(`UpdateMoviesAPI thất bại: ${payload.slug}`)),
-    );
-  });
-
-const addMovie = (payload: any): Promise<void> =>
-  new Promise<void>((resolve, reject) => {
-    // Bọc resolve để bỏ qua tham số data trả về (chỉ cần biết thành công/thất bại)
-    AddMovie(
-      payload,
-      (_data) => resolve(),
-      undefined,
-      () => reject(new Error(`AddMovie thất bại: ${payload.slug}`)),
-    );
-  });
-
-// ============================================================
-// CORE: Xử lý một phim — update hoặc insert
-// Trả về true nếu thành công
-// ============================================================
-const processOneMovie = async (item: any): Promise<boolean> => {
-  try {
-    const movieDetail = await fetchMovieDetail(item.slug);
-    const payload = {
-      ...item,
-      category: movieDetail.movie.category,
-      episode_current: movieDetail.movie.episode_current,
-      episode_total: movieDetail.movie.episode_total,
-      year: movieDetail.movie.year,
-      type: movieDetail.movie.type,
-      status: movieDetail.movie.status,
-      time: movieDetail.movie.time,
-      view: movieDetail.movie.view,
-      chieurap: movieDetail.movie.chieurap,
-      country: movieDetail.movie.country,
-      lang: movieDetail.movie.lang,
-    };
-
-    const isUpdated = await updateMovie(payload);
-    if (!isUpdated) await addMovie(payload);
-
-    return true;
-  } catch (err) {
-    console.error(`[FAIL] ${item.slug}`, err);
-    return false;
-  }
-};
 
 // ============================================================
 // COMPONENT
@@ -96,6 +19,7 @@ const UpdateMoviesV2 = () => {
   const [startPage, setStartPage] = useState<number>(parseInt(searchParams.get("page") || "1"));
 
   const [status, setStatus] = useState<SyncStatus>("idle");
+  const [totalPages, setTotalPages] = useState<number>(920);
   const [currentPage, setCurrentPage] = useState<number>(startPage);
   const [totalProcessed, setTotalProcessed] = useState<number>(0);
   const [totalSuccess, setTotalSuccess] = useState<number>(0);
@@ -123,6 +47,20 @@ const UpdateMoviesV2 = () => {
   // ============================================================
   const startSync = async () => {
     const page = parseInt(startPageInput) || 1;
+    if (page === 1) {
+      const confirmed = window.confirm("Xóa toàn bộ phim cũ trong database rồi đồng bộ lại từ VSMOV?");
+      if (!confirmed) return;
+      setStatus("running");
+      try {
+        const result = await ClearMoviesAPI();
+        console.log(`[CLEAR] Đã xóa ${result.deleted} phim cũ`);
+      } catch (err) {
+        console.error("[CLEAR] Không xóa được phim cũ", err);
+        setStatus("idle");
+        return;
+      }
+    }
+
     setStartPage(page);
     setCurrentPage(page);
     setTotalProcessed(0);
@@ -133,8 +71,9 @@ const UpdateMoviesV2 = () => {
     setStatus("running");
 
     const allErrorSlugs: string[] = [];
+    let lastPage = totalPages;
 
-    for (let p = page; p <= TOTAL_PAGES; p++) {
+    for (let p = page; p <= lastPage; p++) {
       // Kiểm tra tín hiệu dừng
       if (shouldStop.current) {
         setStatus("stopped");
@@ -142,24 +81,25 @@ const UpdateMoviesV2 = () => {
       }
 
       setCurrentPage(p);
-      console.log(`[PAGE ${p}/${TOTAL_PAGES}] Đang fetch...`);
+      console.log(`[PAGE ${p}/${lastPage}] Đang fetch...`);
 
-      let movieList: any[] = [];
+      let successCount = 0;
+      let failedSlugs: string[] = [];
       try {
-        movieList = await fetchMoviePage(p);
+        const pageResult = await SyncMoviesAPI({ page: p, concurrency: 8 });
+        successCount = pageResult.success;
+        failedSlugs = pageResult.failed || [];
+        if (pageResult.totalPages && pageResult.totalPages > 0) {
+          lastPage = pageResult.totalPages;
+          setTotalPages(pageResult.totalPages);
+        }
+        setTotalProcessed((prev) => prev + (pageResult.processed || 0));
       } catch (err) {
-        console.error(`[PAGE ${p}] Fetch thất bại, bỏ qua.`, err);
+        console.error(`[PAGE ${p}] Sync thất bại, bỏ qua.`, err);
         continue;
       }
 
-      // Xử lý song song toàn bộ phim trong trang, chờ đến khi xong hết
-      const results = await Promise.all(movieList.map((item) => processOneMovie(item)));
-
-      const successCount = results.filter(Boolean).length;
-      const failedSlugs = movieList.filter((_, i) => !results[i]).map((m) => m.slug);
-
       allErrorSlugs.push(...failedSlugs);
-      setTotalProcessed((prev) => prev + movieList.length);
       setTotalSuccess((prev) => prev + successCount);
       if (failedSlugs.length > 0) {
         setErrorMovies((prev) => [...prev, ...failedSlugs]);
@@ -182,18 +122,18 @@ const UpdateMoviesV2 = () => {
     setRetryingSet(new Set(slugs));
     console.log(`[AUTO RETRY] Retry ${slugs.length} phim...`);
 
-    const results = await Promise.all(
-      slugs.map(async (slug) => {
-        const ok = await processOneMovie({ slug });
-        return { slug, ok };
-      }),
-    );
+    let stillFailed = slugs;
+    let retrySuccess = 0;
+    try {
+      const result = await SyncMoviesAPI({ slugs, concurrency: 8 });
+      stillFailed = result.failed || [];
+      retrySuccess = result.success || 0;
+    } catch (err) {
+      console.error("[AUTO RETRY] thất bại", err);
+    }
 
-    const stillFailed = results.filter((r) => !r.ok).map((r) => r.slug);
-    const retrySuccess = results.filter((r) => r.ok).length;
-
-    // Xóa các slug đã retry thành công khỏi errorMovies
-    const succeededSlugs = new Set(results.filter((r) => r.ok).map((r) => r.slug));
+    const failedSet = new Set(stillFailed);
+    const succeededSlugs = new Set(slugs.filter((slug) => !failedSet.has(slug)));
     setErrorMovies((prev) => prev.filter((s) => !succeededSlugs.has(s)));
     setTotalSuccess((prev) => prev + retrySuccess);
     setRetryErrorMovies(stillFailed);
@@ -207,7 +147,13 @@ const UpdateMoviesV2 = () => {
     // Đánh dấu slug đang xử lý
     setRetryingSet((prev) => new Set(prev).add(slug));
 
-    const ok = await processOneMovie({ slug });
+    let ok = false;
+    try {
+      const result = await SyncMoviesAPI({ slugs: [slug] });
+      ok = (result.failed || []).length === 0 && result.success > 0;
+    } catch (err) {
+      console.error(`[MANUAL RETRY FAIL] ${slug}`, err);
+    }
 
     setRetryingSet((prev) => {
       const next = new Set(prev);
@@ -236,13 +182,28 @@ const UpdateMoviesV2 = () => {
 
   // Retry toàn bộ một danh sách thủ công
   const retryAllInList = async (slugs: string[], fromRetryList: boolean) => {
-    await Promise.all(slugs.map((s) => retryOneMovie(s, fromRetryList)));
+    setRetryingSet(new Set(slugs));
+    try {
+      const result = await SyncMoviesAPI({ slugs, concurrency: 8 });
+      const failed = new Set(result.failed || []);
+      const succeeded = slugs.filter((slug) => !failed.has(slug));
+      setTotalSuccess((prev) => prev + succeeded.length);
+      if (fromRetryList) {
+        setRetryErrorMovies((prev) => prev.filter((slug) => failed.has(slug)));
+      } else {
+        setErrorMovies((prev) => prev.filter((slug) => !slugs.includes(slug)));
+        setRetryErrorMovies((prev) => [...prev, ...slugs.filter((slug) => failed.has(slug) && !prev.includes(slug))]);
+      }
+    } catch (err) {
+      console.error("[RETRY ALL] thất bại", err);
+    }
+    setRetryingSet(new Set());
   };
 
   // ============================================================
   // RENDER
   // ============================================================
-  const progressPercent = Math.round(((currentPage - startPage) / Math.max(TOTAL_PAGES - startPage, 1)) * 100);
+  const progressPercent = Math.round(((currentPage - startPage) / Math.max(totalPages - startPage, 1)) * 100);
   const canStart = status === "idle" || status === "stopped" || status === "done";
 
   return (
@@ -257,20 +218,20 @@ const UpdateMoviesV2 = () => {
           <input
             type="number"
             min={1}
-            max={TOTAL_PAGES}
+            max={totalPages}
             value={startPageInput}
             onChange={(e) => setStartPageInput(e.target.value)}
             disabled={status === "running" || status === "retrying"}
             className="w-24 bg-gray-700 rounded px-2 py-1 text-white text-center
                        disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
-          <span className="text-gray-500 text-sm">/ {TOTAL_PAGES}</span>
+          <span className="text-gray-500 text-sm">/ {totalPages}</span>
         </div>
 
         {/* Nút Start */}
         {canStart && (
           <button onClick={startSync} className="px-6 py-2 bg-green-600 hover:bg-green-500 rounded-lg font-bold transition-colors">
-            ▶ {status === "idle" ? "Bắt đầu" : "Chạy lại"}
+            ▶ {parseInt(startPageInput) === 1 ? "Xóa phim cũ và đồng bộ" : status === "idle" ? "Bắt đầu" : "Chạy lại"}
           </button>
         )}
 
@@ -296,7 +257,7 @@ const UpdateMoviesV2 = () => {
           <span className="text-sm text-gray-400">Tiến trình trang</span>
           <span className="text-2xl font-bold">
             {currentPage}
-            <span className="text-gray-500 text-base"> / {TOTAL_PAGES}</span>
+            <span className="text-gray-500 text-base"> / {totalPages}</span>
           </span>
         </div>
         <div className="w-full bg-gray-700 rounded-full h-4">

@@ -22,7 +22,7 @@ import { Imovie, ImovieList, MovieItem } from "../interface/movie";
 
 // }
 // const baseURL = "https://kmovie-api.vercel.app/movies";
-const baseURL = "http://localhost:5000/movies";
+const baseURL = "http://localhost:8000/movies";
 
 export const getMovie = async (
     slug: string,
@@ -31,7 +31,7 @@ export const getMovie = async (
     ,errorCallback?: () => void
 ) => {
     if (loading) loading(true)
-    const url = "https://ophim1.com/phim/" + slug
+    const url = "https://vsmov.com/api/phim/" + slug
 
     try {
         const response = await axios({
@@ -48,21 +48,22 @@ export const getMovie = async (
 }
 export const getMoviePerPage = async (
     page: string,
-    callback: (data: MovieItem[]) => void,
+    callback: (data: { items: MovieItem[]; pagination?: { totalPages: number } } | null) => void,
     loading? : React.Dispatch<boolean>
 ) => {
     if (loading) loading(true)
     
-    const url = "https://ophim1.com/danh-sach/phim-moi-cap-nhat?page=" + page
+    const url = "https://vsmov.com/api/danh-sach/phim-moi-cap-nhat?page=" + page
 
     try {
         const response = await axios({
             method: 'get',
             url: url,
         });
-        callback(response.data.items)
+        callback(response.data)
     } catch (error) {
         console.log(error)
+        callback(null as any)
     } 
     if (loading) loading(false)
 
@@ -185,6 +186,50 @@ export const AddMovie = async (movies: any, callback: (data: MovieItem[]) => voi
     if (loading) loading(false);
 }
 
+
+export type SyncMoviesResult = {
+    page?: number;
+    totalPages?: number;
+    processed: number;
+    success: number;
+    failed: string[];
+};
+
+export const SyncMoviesAPI = async (payload: { page?: number; slugs?: string[]; concurrency?: number }) => {
+    const response = await axios({
+        method: "post",
+        url: `${baseURL}/Sync`,
+        data: payload,
+        timeout: 180000,
+    });
+    return response.data as SyncMoviesResult;
+};
+
+export const ClearMoviesAPI = async () => {
+    const response = await axios({
+        method: "post",
+        url: `${baseURL}/Clear`,
+    });
+    return response.data as { deleted: number };
+};
+
+export const episodeHref = (slug: string | number) => {
+    const value = String(slug);
+    if (value.startsWith("tap-") || value === "full") return value;
+    return `tap-${value}`;
+};
+
+export const episodeMatches = (itemSlug: string | number, episodeSlug: string) => {
+    const value = String(itemSlug);
+    const current = episodeSlug.replace(/^tap-/, "");
+    return value === episodeSlug || value === current || value === `tap-${current}`;
+};
+
+export const movieImageSrc = (imagePath: string | undefined, url: string | undefined) => {
+    if (!url) return "";
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    return `${imagePath || ""}${url}`;
+};
 
 export const UpdateBlurImageAPI = async (id: string,image_url:string, callback: (data: any) => void,errorCallback?: () => void) => {
     const url = `${baseURL}/Update-blurImage`;

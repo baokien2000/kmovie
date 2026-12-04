@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router";
-import { getMovie } from "../repositories/api/movie";
+import { episodeHref, getMovie } from "../repositories/api/movie";
 import { ICategory_Country, Imovie } from "../repositories/interface/movie";
 import { Button } from "antd";
 import { BookmarkIcon, PlayIcon, RefreshIcon, StarIcon } from "../asset/svg";
@@ -88,7 +88,7 @@ const Movie = () => {
                 </div>
             </div>
             <div className="flex justify-between p-[10px] bg-[#404040] mt-[10px] rounded-[5px]">
-                <Link to={"/phim/" + params.slug + "/tap-" + info.episodes[0].server_data[0].slug } >
+                <Link to={"/phim/" + params.slug + "/" + episodeHref(info.episodes[0].server_data[0].slug)} >
                 <Button className="MovieWatchBtn sm:w-[200px] w-[130px]  bg-[#ffce4f]" icon={<PlayIcon />}>
                     Xem ngay
                 </Button>
@@ -108,7 +108,7 @@ const Movie = () => {
                     <div className="EpisodeList pr-[10px]  overflow-auto items-start flex flex-wrap mt-[10px] max-h-[300px]">
                         {info.episodes[0].server_data.map((ep,index) => {
                             return <a
-                                href={"/phim/" + params.slug + "/tap-" + ep.slug + (ep.slug.toString() === "kep" ? "-"+ep.filename : "" )}
+                                href={"/phim/" + params.slug + "/" + episodeHref(ep.slug) + (ep.slug.toString() === "kep" ? "-"+ep.filename : "" )}
                                 key={ep.slug + index}
                             className="hover:bg-[#ffce4f] hover:text-[#000] px-[10px] py-[5px] text-center sm:w-1/4 w-1/5 bg-[#333232] border-[1px] border-[#4e4e4e]"
                         >
